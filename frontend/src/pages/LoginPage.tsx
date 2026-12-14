@@ -15,7 +15,7 @@
  * @module pages/LoginPage
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api/client";
 
 interface LoginPageProps {
@@ -34,6 +34,14 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  /** Running app version reported by the backend (e.g. "v0.1.0"). */
+  const [appVersion, setAppVersion] = useState("");
+
+  // Fetch the version once on mount; endpoint is public (no auth required).
+  useEffect(() => {
+    api.getVersion().then(({ version }) => setAppVersion(version)).catch(() => {});
+  }, []);
 
   /**
    * Handle registration form submission.
@@ -252,6 +260,13 @@ export default function LoginPage({ onAuthenticated }: LoginPageProps) {
           )}
         </div>
 
+        {/* Version badge — fetched from the backend so it always matches the
+            running build (release tag in production, "dev" locally). */}
+        {appVersion && (
+          <p className="text-center text-xs font-mono text-gray-400 dark:text-gray-500 mt-6">
+            SkyLog {appVersion}
+          </p>
+        )}
 
       </div>
     </div>

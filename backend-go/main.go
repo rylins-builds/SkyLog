@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"strings"
 	"syscall"
 )
 
@@ -31,6 +29,9 @@ func main() {
 	// Health check
 	mux.HandleFunc("GET /api/health", healthCheck)
 
+	// Running version — public so the login screen can show it pre-auth.
+	mux.HandleFunc("GET /api/version", versionInfo)
+
 	// Flight CRUD + dashboard
 	registerFlightRoutes(mux, db)
 
@@ -49,17 +50,11 @@ func main() {
 		port = "3000"
 	}
 
-	// ── Wrap with CORS + optional static file serving ──
-	handler := corsMiddleware(mux)
-
-	// In production, serve the pre-built frontend from the "static/" directory.
-	// If the directory exists, non-API requests are handled by the SPA static
-	// files with an index.html fallback for client-side routing.
-	staticDir := "static"
-	if info, err := os.Stat(staticDir); err == nil && info.IsDir() {
-		handler = withStaticFallback(handler, staticDir)
-		log.Printf("Serving static files from %s/", staticDir)
-	}
+	// ── Wrap with CORS + static file serving ──
+	// Serves the pre-built frontend from a "static/" directory when present
+	// (Docker image / local overrides), otherwise from the copy embedded in
+	// the binary (standalone executables).
+	handler := staticHandler(corsMiddleware(mux))
 
 	// ── Graceful shutdown ──
 	srv := &http.Server{
@@ -77,7 +72,9 @@ func main() {
 		}
 	}()
 
-	log.Printf("SkyLog Go backend listening on :%s", port)
+	log.Printf("SkyLog %s is running at http://localhost:%s", version, port)
+	go openBrowserWhenReady(port)
+
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatalf("Server error: %v", err)
 	}
@@ -108,28 +105,4 @@ func corsMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// ── SPA static file fallback ──
-// After all API routes are registered, this handler serves static files
-// for any non-API path. If the requested file doesn't exist, it falls back
-// to index.html so that client-side routing (e.g. /logbook, /settings) works.
-func withStaticFallback(apiHandler http.Handler, staticDir string) http.Handler {
-	fs := http.FileServer(http.Dir(staticDir))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// API paths go straight to the mux
-		if strings.HasPrefix(r.URL.Path, "/api/") {
-			apiHandler.ServeHTTP(w, r)
-			return
-		}
-
-		// Try serving the exact file if it exists
-		cleanPath := filepath.Clean(r.URL.Path)
-		fullPath := filepath.Join(staticDir, cleanPath)
-		if _, err := os.Stat(fullPath); err == nil {
-			fs.ServeHTTP(w, r)
-			return
-		}
-
-		// SPA fallback — serve index.html for any non-API, non-file path
-		http.ServeFile(w, r, filepath.Join(staticDir, "index.html"))
-	})
-}
+// ── SPA static file fallback (see static.go) ──

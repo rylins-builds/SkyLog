@@ -46,7 +46,35 @@ A privacy-first, self-hosted digital flight logbook for pilots. Track flights, m
 
 ## Quick Start
 
-### Option 1: Pre-Built Image (recommended for most users)
+### Option 1: Standalone Executable (Windows, macOS, Linux)
+
+Every [GitHub Release](https://github.com/rylins-builds/SkyLog/releases) includes a self-contained executable for each platform — no Docker, Node, or Go required. Download the archive for your platform, extract it, and run:
+
+| Platform | Download | Run |
+|----------|----------|-----|
+| **Windows** | `skylog-<version>-windows-amd64.zip` | Double-click `SkyLog.exe` |
+| **macOS** | `skylog-<version>-macos-universal.zip` | Double-click `SkyLog` (universal binary — Apple Silicon + Intel) |
+| **Linux** | `skylog-<version>-linux-amd64.tar.gz` | Extract, then `./skylog-linux-amd64` |
+
+The app starts a local server at **http://localhost:3000** and opens it in your browser automatically. A SQLite database is created on first run in the per-user data directory:
+
+| Platform | Data directory |
+|----------|---------------|
+| Windows | `%AppData%\SkyLog` |
+| macOS | `~/Library/Application Support/SkyLog` |
+| Linux | `~/.config/skylog` |
+
+Environment variables:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3000` | HTTP port to listen on |
+| `SKYLOG_DATA_DIR` | *(OS data dir)* | Override where the database and attachments are stored |
+| `SKYLOG_OPEN_BROWSER` | `true` for executables | Set to `false` to not auto-open the browser |
+
+> **macOS note:** The binary is not notarized, so macOS may warn on first launch. Right-click `SkyLog` → **Open**, or run `xattr -d com.apple.quarantine SkyLog`.
+
+### Option 2: Pre-Built Image (recommended for most users)
 
 Create a `docker-compose.yml` file:
 
