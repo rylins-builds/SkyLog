@@ -56,6 +56,10 @@ jobs:
           - os: macos-latest
             target: macos
     runs-on: ${{ matrix.os }}
+    env:
+      # Used in build and packaging steps. Without this, ${TAG} is empty and
+      # archive filenames don't match the upload glob.
+      TAG: ${{ needs.bump-version.outputs.new_tag }}
 
     steps:
       - name: Checkout repository
