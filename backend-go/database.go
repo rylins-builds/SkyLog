@@ -4,17 +4,21 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 
 	_ "modernc.org/sqlite"
 )
 
-// getDBPath returns the path to the SQLite database file.
-// Defaults to the Docker volume mount location; falls back to CWD for local dev.
+// getDBPath returns the path to the SQLite database file inside the
+// platform-appropriate data directory (see dataDir in datadir.go).
 func getDBPath() string {
-	// Default to Docker volume path
-	return "/app/data/skylog.db"
+	dir, err := ensureDataDir()
+	if err != nil {
+		log.Fatalf("Failed to prepare data directory: %v", err)
+	}
+	return filepath.Join(dir, "skylog.db")
 }
 
 // openDB opens the SQLite database with WAL mode and returns a *sql.DB handle.

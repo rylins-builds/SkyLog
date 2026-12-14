@@ -209,6 +209,9 @@ export default function Settings() {
   /** Current theme mode. */
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => getThemeMode());
 
+  /** Running app version reported by the backend (e.g. "v1.2.0"). */
+  const [appVersion, setAppVersion] = useState("");
+
   /** Default page the app opens to. */
   const [defaultPage, setDefaultPage] = useState("dashboard");
 
@@ -371,6 +374,7 @@ export default function Settings() {
     });
     // Re-check when flights are added/imported
     window.addEventListener("flightsUpdated", checkGliderLaunchType);
+    api.getVersion().then(({ version }) => setAppVersion(version)).catch(() => {});
     return () => window.removeEventListener("flightsUpdated", checkGliderLaunchType);
   }, []);
 
@@ -1092,7 +1096,14 @@ export default function Settings() {
       className="p-4 sm:p-8 w-[95%] mx-auto animate-fade-in dark:bg-zinc-800"
       style={{ paddingBottom: contentBottomPadding }}
     >
-      <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-8">Settings</h1>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Settings</h1>
+        {appVersion && (
+          <p className="text-sm font-mono text-gray-400 dark:text-gray-500 mt-1">
+            SkyLog {appVersion}
+          </p>
+        )}
+      </div>
 
       {/* ── Theme (always expanded) ──────────────────────────────────────────── */}
       <div className="bg-white rounded-xl shadow-md mb-6 border border-gray-100 dark:bg-zinc-900 dark:border-zinc-400 animate-fade-in">

@@ -1,4 +1,4 @@
-/**
+ /**
  * SkyLog API Client
  *
  * A thin wrapper around the browser's native `fetch()` API for all
@@ -212,6 +212,9 @@ export const api = {
 
   /** Simple health-check ping. */
   healthCheck: () => request<{ status: string }>("/health"),
+
+  /** Get the running app version (e.g. "v1.2.0", or "dev" for local builds). */
+  getVersion: () => request<{ version: string }>("/version"),
 
   // ═══ Attachments ═══
 
