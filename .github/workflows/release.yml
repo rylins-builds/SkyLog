@@ -16,7 +16,9 @@ name: Release
 #   - Windows uses a pure-Go WebView2 shell and is cross-compiled from Linux.
 #     -H windowsgui keeps it free of a console window.
 #   - Linux uses a GTK/WebKitGTK shell and must be built on Ubuntu with the
-#     webkit2gtk development packages installed.
+#     WebKitGTK development packages installed. webview_go's pinned binding
+#     asks for webkit2gtk-4.0; scripts/package-desktop.sh redirects that to
+#     the 4.1 package shipped by current Ubuntu releases.
 #   - macOS uses a WKWebView shell, built as a universal .app bundle.
 
 on:
@@ -89,7 +91,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev
 
       - name: Build frontend
         working-directory: frontend

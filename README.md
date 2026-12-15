@@ -72,7 +72,7 @@ Desktop builds listen on a private loopback port (not exposed to your network) a
 >
 > **macOS note:** The app is not notarized, so macOS may warn on first launch. Right-click `SkyLog.app` → **Open**, or run `xattr -dr com.apple.quarantine SkyLog.app`.
 >
-> **Linux note:** The app needs GTK 3 and WebKitGTK (`libwebkit2gtk-4.0` or `libwebkit2gtk-4.1`), which are standard on most desktop distributions. If your distribution doesn't provide it, install the appropriate package (for example `libwebkit2gtk-4.0-37` on Ubuntu/Debian).
+> **Linux note:** The app needs GTK 3 and WebKitGTK. Install the runtime package for your distribution: `libwebkit2gtk-4.1-0` on Ubuntu 22.04+ / Debian 12+, or `libwebkit2gtk-4.0-37` on older releases.
 
 Environment variables:
 
@@ -128,6 +128,8 @@ The included `docker-compose.yml` already uses `build: .` (pointing at the `Dock
 > **Note:** The build takes longer than pulling the pre-built image because it compiles both the Go backend and the React frontend from scratch. Subsequent builds are faster due to Docker layer caching.
 
 ### Building Desktop Apps From Source
+
+On Linux, install the WebKitGTK development package first (Ubuntu/Debian: `libgtk-3-dev libwebkit2gtk-4.1-dev`; older releases: `libwebkit2gtk-4.0-dev`). The packaging script uses WebKitGTK 4.1 when available.
 
 From a checkout with Go, Node, and the platform's native webview build dependencies installed:
 
