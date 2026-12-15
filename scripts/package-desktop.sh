@@ -81,7 +81,21 @@ PLIST
 
 build_linux() {
   echo "==> Building Linux desktop app"
-  (cd backend-go && CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -trimpath \
+  # webview_go is pinned to a revision that requests webkit2gtk-4.0 from
+  # pkg-config. Current Ubuntu releases ship only WebKitGTK 4.1, so prepend
+  # the checked-in compatibility module when 4.1 is available. Hosts with
+  # the real 4.0 development package keep using it as before.
+  local pkg_config_path="${PKG_CONFIG_PATH:-}"
+  if pkg-config --exists webkit2gtk-4.1; then
+    pkg_config_path="${PWD}/pkgconfig${pkg_config_path:+:${pkg_config_path}}"
+  elif ! pkg-config --exists webkit2gtk-4.0; then
+    echo "Missing WebKitGTK development files." >&2
+    echo "Install libwebkit2gtk-4.1-dev (or libwebkit2gtk-4.0-dev on older distros)." >&2
+    exit 1
+  fi
+  (cd backend-go && env CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
+    PKG_CONFIG_PATH="$pkg_config_path" \
+    go build -trimpath \
     -tags desktop -ldflags "-s -w -X main.version=${VERSION}" \
     -o "../${DIST}/skylog" .)
   local pkg="${DIST}/linux-package"

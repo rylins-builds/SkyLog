@@ -1,0 +1,15 @@
+# Compatibility module for github.com/webview/webview_go.
+#
+# The pinned binding has a hard-coded pkg-config requirement for
+# webkit2gtk-4.0. WebKitGTK 4.0 is no longer shipped by current Ubuntu
+# releases (24.04+, including the 26.04 release runner), which provide
+# WebKitGTK 4.1 instead. The upstream webview C/C++ layer supports the 4.1
+# API, so redirect the legacy module name to 4.1.
+#
+# This file is only used when webkit2gtk-4.1 is installed; see the guard in
+# scripts/package-desktop.sh for local builds on older distributions.
+
+Name: webkit2gtk-4.0 compatibility module
+Description: Resolve webview_go's legacy webkit2gtk-4.0 request to WebKitGTK 4.1
+Version: 4.1
+Requires: webkit2gtk-4.1
