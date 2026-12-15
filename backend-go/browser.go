@@ -38,11 +38,13 @@ func openBrowserWhenReady(port string) {
 	if !shouldOpenBrowser() {
 		return
 	}
-	url := fmt.Sprintf("http://localhost:%s", port)
-
 	// Give the HTTP server a moment to bind before launching the browser.
 	time.Sleep(500 * time.Millisecond)
+	openBrowserURL(fmt.Sprintf("http://localhost:%s", port))
+}
 
+// openBrowserURL opens an already-known URL in the user's default browser.
+func openBrowserURL(url string) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":

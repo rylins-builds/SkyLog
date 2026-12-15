@@ -18,6 +18,7 @@ A privacy-first, self-hosted digital flight logbook for pilots. Track flights, m
 - **⚙️ Settings** — Customize page visibility, column visibility per user, change username/password, toggle multi-user mode, import/export flights as CSV, and wipe/import flight data. Reset all settings to defaults.
 - **🔒 Self-Hosted** — Full data ownership. Single-user mode (auto-login) or multi-user mode with authentication.
 - **🌙 Dark Mode** — Select light, dark, or follow system color scheme preferences.
+- **🪟 Native Desktop Apps** — Windows, macOS and Linux releases open in their own app window, with the server embedded in the app. No terminal or browser required.
 
 ## Screenshots
 
@@ -41,22 +42,23 @@ A privacy-first, self-hosted digital flight logbook for pilots. Track flights, m
 | Backend   | Go / net/http |
 | Database  | SQLite (WAL mode) |
 | Frontend  | React 19 / TypeScript / Vite 8 / Tailwind CSS 4 |
+| Desktop   | Native webview window (WebView2 / WKWebView / WebKitGTK) |
 | Auth      | Bearer token sessions + SHA-256 salted passwords |
 | Container | Docker / Compose |
 
 ## Quick Start
 
-### Option 1: Standalone Executable (Windows, macOS, Linux)
+### Option 1: Desktop App (Windows, macOS, Linux)
 
-Every [GitHub Release](https://github.com/rylins-builds/SkyLog/releases) includes a self-contained executable for each platform — no Docker, Node, or Go required. Download the archive for your platform, extract it, and run:
+Every [GitHub Release](https://github.com/rylins-builds/SkyLog/releases) includes a self-contained desktop app for each platform — no Docker, Node, Go, or separate server required. Download the archive for your platform, then launch it like any other app:
 
 | Platform | Download | Run |
 |----------|----------|-----|
-| **Windows** | `skylog-<version>-windows-amd64.zip` | Double-click `SkyLog.exe` |
-| **macOS** | `skylog-<version>-macos-universal.zip` | Double-click `SkyLog` (universal binary — Apple Silicon + Intel) |
-| **Linux** | `skylog-<version>-linux-amd64.tar.gz` | Extract, then `./skylog-linux-amd64` |
+| **Windows** | `skylog-<version>-windows-amd64.zip` | Extract, then double-click `SkyLog.exe` |
+| **macOS** | `skylog-<version>-macos-universal.zip` | Extract, then double-click `SkyLog.app` (universal — Apple Silicon + Intel) |
+| **Linux** | `skylog-<version>-linux-amd64.tar.gz` | Extract, then run `./install.sh` (installs to `~/.local`) or launch `bin/skylog` directly |
 
-The app starts a local server at **http://localhost:3000** and opens it in your browser automatically. A SQLite database is created on first run in the per-user data directory:
+The app starts its own embedded server and opens a native window; closing the window quits the app. No terminal window is involved. A SQLite database is created on first run in the per-user data directory:
 
 | Platform | Data directory |
 |----------|---------------|
@@ -64,15 +66,22 @@ The app starts a local server at **http://localhost:3000** and opens it in your 
 | macOS | `~/Library/Application Support/SkyLog` |
 | Linux | `~/.config/skylog` |
 
+Desktop builds listen on a private loopback port (not exposed to your network) and write logs to `skylog.log` in the data directory.
+
+> **Windows note:** The app uses the Microsoft Edge WebView2 runtime, which is preinstalled on Windows 10/11. If it's missing, SkyLog falls back to opening your default browser.
+>
+> **macOS note:** The app is not notarized, so macOS may warn on first launch. Right-click `SkyLog.app` → **Open**, or run `xattr -dr com.apple.quarantine SkyLog.app`.
+>
+> **Linux note:** The app needs GTK 3 and WebKitGTK (`libwebkit2gtk-4.0` or `libwebkit2gtk-4.1`), which are standard on most desktop distributions. If your distribution doesn't provide it, install the appropriate package (for example `libwebkit2gtk-4.0-37` on Ubuntu/Debian).
+
 Environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PORT` | `3000` | HTTP port to listen on |
+| `PORT` | *(random loopback port)* for desktop; `3000` for server | HTTP port to listen on |
 | `SKYLOG_DATA_DIR` | *(OS data dir)* | Override where the database and attachments are stored |
-| `SKYLOG_OPEN_BROWSER` | `true` for executables | Set to `false` to not auto-open the browser |
-
-> **macOS note:** The binary is not notarized, so macOS may warn on first launch. Right-click `SkyLog` → **Open**, or run `xattr -d com.apple.quarantine SkyLog`.
+| `SKYLOG_DESKTOP` | `true` for desktop builds | Set to `false` (or pass `--server`) to run headless instead |
+| `SKYLOG_OPEN_BROWSER` | `true` for server mode | Set to `false` to not auto-open the browser in server mode |
 
 ### Option 2: Pre-Built Image (recommended for most users)
 
@@ -118,6 +127,20 @@ The included `docker-compose.yml` already uses `build: .` (pointing at the `Dock
 
 > **Note:** The build takes longer than pulling the pre-built image because it compiles both the Go backend and the React frontend from scratch. Subsequent builds are faster due to Docker layer caching.
 
+### Building Desktop Apps From Source
+
+From a checkout with Go, Node, and the platform's native webview build dependencies installed:
+
+```bash
+# Build the desktop app for the current OS (or pass windows/macos/linux)
+./scripts/build-release.sh v0.1.0
+
+# Or package just the current OS without rebuilding the frontend
+./scripts/package-desktop.sh v0.1.0 native
+```
+
+The release workflow builds all three packages automatically on every push to `main`/`master`.
+
 ### What Happens On First Start
 
 The app auto-creates an admin user and logs you in directly (**single-user mode**). To enable password-based login (with optional additional user accounts), visit **Settings → Multi-User Mode**.
@@ -144,7 +167,9 @@ The Vite dev server proxies `/api` requests to `localhost:3000` (the Go backend)
 ```
 skylog/
 ├── backend-go/
-│   ├── main.go              # Entry point, HTTP router, CORS, static files
+│   ├── main.go              # Entry point: desktop vs. headless server mode
+│   ├── server.go            # HTTP server lifecycle and mode detection
+│   ├── desktop_*.go         # Native window shell per OS (desktop build tag)
 │   ├── database.go           # SQLite connection & schema init
 │   ├── models.go             # Go structs (Flight, User, etc.)
 │   ├── flights.go            # Flight CRUD + dashboard stats
@@ -184,6 +209,13 @@ skylog/
 │   │       └── LoginPage.tsx      # Login / registration UI
 │   ├── package.json
 │   └── vite.config.ts
+│
+├── assets/icons/            # App icons (ICO, ICNS, PNG)
+├── scripts/
+│   ├── build-release.sh     # Build + package the desktop app
+│   ├── package-desktop.sh   # Platform-specific packaging
+│   ├── build-icons.sh       # Regenerate platform icons from the favicon
+│   └── build-windows-syso.sh # Generate the Windows icon resource
 │
 ├── docker-compose.yml
 ├── Dockerfile

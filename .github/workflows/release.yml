@@ -8,10 +8,16 @@ name: Release
 #   - A "minor" PR label bumps the middle number (v0.1.1 -> v0.2.0)
 #   - A "major" PR label bumps the major number (v0.2.0 -> v1.0.0)
 #
-# The release job builds self-contained Windows, macOS and Linux
-# executables and attaches them to the GitHub Release. The existing
-# docker-publish.yml workflow separately builds and pushes the container
+# Each release contains native desktop apps for Windows, macOS and Linux.
+# The existing docker-publish.yml workflow separately builds the container
 # image for the same tag.
+#
+# Desktop packaging notes:
+#   - Windows uses a pure-Go WebView2 shell and is cross-compiled from Linux.
+#     -H windowsgui keeps it free of a console window.
+#   - Linux uses a GTK/WebKitGTK shell and must be built on Ubuntu with the
+#     webkit2gtk development packages installed.
+#   - macOS uses a WKWebView shell, built as a universal .app bundle.
 
 on:
   push:
@@ -57,8 +63,6 @@ jobs:
             target: macos
     runs-on: ${{ matrix.os }}
     env:
-      # Used in build and packaging steps. Without this, ${TAG} is empty and
-      # archive filenames don't match the upload glob.
       TAG: ${{ needs.bump-version.outputs.new_tag }}
 
     steps:
@@ -80,6 +84,13 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Install Linux desktop build dependencies
+        if: matrix.target == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.0-dev
+
       - name: Build frontend
         working-directory: frontend
         run: |
@@ -92,57 +103,16 @@ jobs:
           mkdir -p backend-go/webdist
           cp -R frontend/dist/. backend-go/webdist/
 
-      - name: Build Windows executable
-        if: matrix.target == 'windows'
-        working-directory: backend-go
-        env:
-          CGO_ENABLED: "0"
-          GOOS: windows
-          GOARCH: amd64
-        run: go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../skylog-windows/SkyLog.exe .
-
-      - name: Build Linux executable
-        if: matrix.target == 'linux'
-        working-directory: backend-go
-        env:
-          CGO_ENABLED: "0"
-          GOOS: linux
-          GOARCH: amd64
-        run: go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../skylog-linux/skylog .
-
-      - name: Build macOS universal executable
-        if: matrix.target == 'macos'
-        working-directory: backend-go
-        env:
-          CGO_ENABLED: "0"
-          GOOS: darwin
+      - name: Package desktop app
         run: |
-          GOARCH=amd64 go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../skylog-macos/skylog-amd64 .
-          GOARCH=arm64 go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o ../skylog-macos/skylog-arm64 .
-          lipo -create -output ../skylog-macos/SkyLog ../skylog-macos/skylog-amd64 ../skylog-macos/skylog-arm64
-          rm -f ../skylog-macos/skylog-amd64 ../skylog-macos/skylog-arm64
-
-      - name: Package Windows archive
-        if: matrix.target == 'windows'
-        run: |
-          cd skylog-windows
-          zip "../skylog-${TAG}-windows-amd64.zip" SkyLog.exe
-
-      - name: Package Linux archive
-        if: matrix.target == 'linux'
-        run: tar -czf "skylog-${TAG}-linux-amd64.tar.gz" -C skylog-linux skylog
-
-      - name: Package macOS archive
-        if: matrix.target == 'macos'
-        run: |
-          cd skylog-macos
-          zip "../skylog-${TAG}-macos-universal.zip" SkyLog
+          chmod +x scripts/package-desktop.sh
+          ./scripts/package-desktop.sh "${TAG}" "${{ matrix.target }}"
 
       - name: Upload release asset
         uses: actions/upload-artifact@v4
         with:
           name: skylog-${{ matrix.target }}
-          path: skylog-${{ needs.bump-version.outputs.new_tag }}-*
+          path: dist/skylog-${{ needs.bump-version.outputs.new_tag }}-*
           if-no-files-found: error
 
   release:
