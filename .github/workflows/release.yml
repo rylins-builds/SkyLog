@@ -137,9 +137,12 @@ jobs:
     needs: [bump-version, build, publish-docker]
     runs-on: ubuntu-latest
     steps:
+      # Download only the desktop archives. The Docker build job also stores
+      # a .dockerbuild artifact in this run; including it makes this step fail.
       - name: Download all archives
         uses: actions/download-artifact@v4
         with:
+          pattern: skylog-*
           path: artifacts
           merge-multiple: true
 
