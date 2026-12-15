@@ -21,7 +21,11 @@ COPY backend-go/ .
 # Bake the frontend into the binary so the image (like the standalone
 # executables) is self-contained.
 COPY --from=frontend-build /app/frontend/dist webdist/
-RUN CGO_ENABLED=0 go build -o skylog .
+# Release tag baked into the binary so /api/version (shown on the login and
+# settings pages) matches the published image. Defaults to "dev" for local
+# builds; CI passes the actual tag.
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o skylog .
 
 # ── Runtime ──
 FROM alpine:latest
