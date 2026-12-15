@@ -1,9 +1,36 @@
 name: Build and Publish Docker Image
 
+# Reusable Docker build. The release workflow calls this with the release tag
+# so the image (and the version shown on the login/settings pages) always
+# matches the Windows, macOS and Linux desktop builds.
+#
+# It can also be run manually, and still builds tags pushed by hand.
+
 on:
+  workflow_call:
+    inputs:
+      version:
+        description: Release tag to build and tag the image with (e.g. v0.1.4)
+        required: true
+        type: string
+      ref:
+        description: Git ref to check out (defaults to the caller's ref)
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to report and tag the image with
+        required: false
+        type: string
+        default: dev
   push:
-    branches: [main, master]
     tags: ["v*"]
+
+permissions:
+  contents: read
+  packages: write
 
 env:
   REGISTRY: ghcr.io
@@ -12,55 +39,62 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Resolve one version for both the image tags and the binary. Release
+      # builds (vX.Y.Z) also move `latest`; non-release builds never do.
+      - name: Resolve app version
+        id: app_version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-}"
+          if [ -z "$version" ]; then
+            if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+              version="${GITHUB_REF_NAME}"
+            else
+              version="dev-${GITHUB_SHA::7}"
+            fi
+          fi
+          is_release=false
+          case "$version" in
+            v[0-9]*.[0-9]*.[0-9]*) is_release=true ;;
+          esac
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "is_release=${is_release}" >> "$GITHUB_OUTPUT"
+
       - name: Extract metadata (tags, labels) for Docker
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          # The image tag always equals the version baked into the binary, so
+          # `docker pull ...:<version>` reports the same version as the
+          # desktop apps for that release.
           tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=${{ steps.app_version.outputs.version }}
+            type=raw,value=latest,enable=${{ steps.app_version.outputs.is_release }}
             type=sha,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      # Resolve the version baked into the binary. Tag builds use the tag
-      # (v0.1.3); branch/PR builds fall back to a short SHA so non-release
-      # images still identify their source instead of reporting "dev".
-      - name: Resolve app version
-        id: app_version
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=${GITHUB_REF_NAME}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |

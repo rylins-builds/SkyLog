@@ -9,8 +9,7 @@ name: Release
 #   - A "major" PR label bumps the major number (v0.2.0 -> v1.0.0)
 #
 # Each release contains native desktop apps for Windows, macOS and Linux.
-# The existing docker-publish.yml workflow separately builds the container
-# image for the same tag.
+# The Docker image is built from the same tag so its version matches.
 #
 # Desktop packaging notes:
 #   - Windows uses a pure-Go WebView2 shell and is cross-compiled from Linux.
@@ -20,6 +19,9 @@ name: Release
 #     asks for webkit2gtk-4.0; scripts/package-desktop.sh redirects that to
 #     the 4.1 package shipped by current Ubuntu releases.
 #   - macOS uses a WKWebView shell, built as a universal .app bundle.
+#   - The Docker image is published from the same tag as the desktop apps,
+#     with that tag baked into the binary so the login/settings version
+#     matches the release downloads.
 
 on:
   push:
@@ -28,6 +30,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   bump-version:
@@ -117,8 +120,21 @@ jobs:
           path: dist/skylog-${{ needs.bump-version.outputs.new_tag }}-*
           if-no-files-found: error
 
-  release:
+  # Publish the container image from the exact same tag as the desktop
+  # downloads, so /api/version on login/settings matches the release.
+  publish-docker:
     needs: [bump-version, build]
+    if: needs.bump-version.outputs.new_tag != ''
+    uses: ./.github/workflows/docker-publish.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version: ${{ needs.bump-version.outputs.new_tag }}
+      ref: ${{ needs.bump-version.outputs.new_tag }}
+
+  release:
+    needs: [bump-version, build, publish-docker]
     runs-on: ubuntu-latest
     steps:
       - name: Download all archives
